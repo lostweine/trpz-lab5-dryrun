@@ -2,7 +2,7 @@
 StudentTasker
 Навчальний проєкт з дисципліни «Технології розробки програмного забезпечення»
 
-Склад команди
+Склад команди  
 | Лютеревич Дар’я | Team Lead / Координатор репозиторію | [@liuterevychdariatr43](https://github.com/liuterevychdariatr43) |  
 | Шум Дмитро | Розробник (Автор змін) | [@lostweine](https://github.com/lostweine) |  
 | Лєбідинський Дмитро | Reviewer (Рецензент) | [@lebidinskijdima-tech](https://github.com/lebidinskijdima-tech) |  
