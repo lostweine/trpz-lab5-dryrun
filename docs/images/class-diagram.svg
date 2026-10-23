@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" width="100%" height="100%">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .class-box { fill: #ffffff; stroke: #1e293b; stroke-width: 2; rx: 6; }
+      .title { font-family: system-ui, -apple-system, sans-serif; font-size: 15px; font-weight: 700; fill: #0f172a; text-anchor: middle; }
+      .stereo { font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-style: italic; fill: #64748b; text-anchor: middle; }
+      .text { font-family: monospace; font-size: 12px; fill: #334155; }
+      .assoc-line { stroke: #0f172a; stroke-width: 2; }
+      .multiplicity { font-family: system-ui, -apple-system, sans-serif; font-size: 12px; font-weight: 600; fill: #0f172a; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="100%" height="100%" />
+
+  <!-- User Class -->
+  <g transform="translate(50, 60)">
+    <rect class="class-box" width="220" height="170" />
+    <path d="M 0,35 L 220,35 M 0,115 L 220,115" stroke="#1e293b" stroke-width="1.5" />
+    <text class="title" x="110" y="23">User</text>
+    <text class="text" x="12" y="55">+ Id : int</text>
+    <text class="text" x="12" y="73">+ StudentCard : string</text>
+    <text class="text" x="12" y="91">+ Name : string</text>
+    <text class="text" x="12" y="135">+ CreateSubject()</text>
+    <text class="text" x="12" y="153">+ CreateTask()</text>
+  </g>
+
+  <!-- Subject Class -->
+  <g transform="translate(360, 60)">
+    <rect class="class-box" width="220" height="170" />
+    <path d="M 0,35 L 220,35 M 0,115 L 220,115" stroke="#1e293b" stroke-width="1.5" />
+    <text class="title" x="110" y="23">Subject</text>
+    <text class="text" x="12" y="55">+ Id : int</text>
+    <text class="text" x="12" y="73">+ Name : string</text>
+    <text class="text" x="12" y="91">+ TeacherName : string</text>
+    <text class="text" x="12" y="135">+ GetActiveTasks()</text>
+  </g>
+
+  <!-- Task Class -->
+  <g transform="translate(340, 300)">
+    <rect class="class-box" width="260" height="180" />
+    <path d="M 0,35 L 260,35 M 0,125 L 260,125" stroke="#1e293b" stroke-width="1.5" />
+    <text class="title" x="130" y="23">Task</text>
+    <text class="text" x="12" y="52">+ Id : int</text>
+    <text class="text" x="12" y="68">+ SubjectId : int</text>
+    <text class="text" x="12" y="84">+ Title : string</text>
+    <text class="text" x="12" y="100">+ Deadline : DateTime</text>
+    <text class="text" x="12" y="116">+ Status : TaskStatus</text>
+    <text class="text" x="12" y="145">+ UpdateStatus(newStatus)</text>
+    <text class="text" x="12" y="163">+ EditDetails(title, deadline)</text>
+  </g>
+
+  <!-- TaskStatus Enum -->
+  <g transform="translate(680, 320)">
+    <rect class="class-box" width="170" height="130" />
+    <path d="M 0,40 L 170,40" stroke="#1e293b" stroke-width="1.5" />
+    <text class="stereo" x="85" y="18">&lt;&lt;enumeration&gt;&gt;</text>
+    <text class="title" x="85" y="33">TaskStatus</text>
+    <text class="text" x="15" y="62">Pending</text>
+    <text class="text" x="15" y="82">Completed</text>
+    <text class="text" x="15" y="102">Overdue</text>
+  </g>
+
+  <!-- Relationships -->
+  <line class="assoc-line" x1="270" y1="145" x2="360" y2="145" />
+  <text class="multiplicity" x="280" y="138">1</text>
+  <text class="multiplicity" x="335" y="138">0..*</text>
+
+  <line class="assoc-line" x1="470" y1="230" x2="470" y2="300" />
+  <text class="multiplicity" x="480" y="250">1</text>
+  <text class="multiplicity" x="480" y="290">0..*</text>
+
+  <line class="assoc-line" x1="600" y1="385" x2="680" y2="385" />
+  <text class="multiplicity" x="610" y="378">1</text>
+  <text class="multiplicity" x="660" y="378">1</text>
+</svg>
