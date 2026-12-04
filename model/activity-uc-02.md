@@ -1,22 +1,22 @@
-# Activity Diagram для UC-02 «Створити завдання з дедлайном»
-
-```mermaid
 flowchart TD
-    Start([Початок]) --> Step1[1. Відкрити список завдань]
-    Step1 --> Step2[2. Обирати дію «Додати завдання»]
-    Step2 --> Step3[3. Ввести назву завдання]
-    Step3 --> Step4[4. Обрати навчальний предмет]
-    Step4 --> Step5[5. Вказати дату дедлайну]
-    Step5 --> Step6[6. Натиснути «Зберегти»]
-
-    Step6 --> CheckData{7. Введені дані коректні?}
-
-    CheckData -- Ні --> AltA1[A1. Повідомити про помилку]
-    AltA1 --> Step3
-
-    CheckData -- Скасовано --> AltA2[A2. Скасувати створення]
-    AltA2 --> EndCancel(((Завершення без збереження)))
-
-    CheckData -- Так --> Step8[8. Зберегти завдання зі статусом «Не виконане»]
-    Step8 --> Step9[9. Відобразити у списку активних завдань]
-    Step9 --> EndSuccess(((Успішне завершення)))
+    Start([Початок UC-05]) --> OpenList[1. Відкрити список завдань]
+    OpenList --> SelectTask[2. Обрати потрібне завдання]
+    SelectTask --> ChooseAction{3. Обрати дію}
+    
+    ChooseAction -- Видалити (A1) --> DeleteTask[Видалити завдання]
+    DeleteTask --> RemoveFromList[Вилучити зі списку] --> EndSuccess([Успішне завершення])
+    
+    ChooseAction -- Редагувати --> ShowData[4. Відобразити поточні дані]
+    ShowData --> ModifyData[5. Змінити назву, предмет або дедлайн]
+    ModifyData --> UserDecision{6. Зберегти чи скасувати зміни?}
+    
+    UserDecision -- Скасовано (A3) --> EndCancel([Скасувати зміни])
+    
+    UserDecision -- Зберегти --> CheckData{7. Введені дані коректні?}
+    
+    CheckData -- Ні (A2) --> ShowError[Повідомити про помилку]
+    ShowError --> ModifyData
+    
+    CheckData -- Так --> SaveChanges[8. Зберегти зміни]
+    SaveChanges --> UpdateList[9. Оновити відображення у списку]
+    UpdateList --> EndSuccess
