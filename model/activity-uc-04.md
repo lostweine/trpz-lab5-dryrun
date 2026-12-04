@@ -8,7 +8,8 @@ flowchart TD
     Step2 --> CheckEmpty{Список завдань порожній?}
 
     CheckEmpty -- Так (A1) --> ShowEmpty[Відобразити повідомлення «Завдань поки немає»]
-    ShowEmpty --> EndEmpty([Завершення: порожній список])
+    ShowEmpty --> SuggestCreate[Запропонувати додати нове завдання (UC-02)]
+    SuggestCreate --> EndEmpty([Завершення: порожній список])
 
     CheckEmpty -- Ні --> DefaultSort[Відсортувати за найближчою датою дедлайну]
     DefaultSort --> RenderList[Відобразити список завдань на екрані]
@@ -23,4 +24,3 @@ flowchart TD
     ShowNotFound --> EndNotFound([Завершення: нічого не знайдено])
 
     CheckFound -- Так --> RenderList
-```
