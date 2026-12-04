@@ -54,7 +54,7 @@
 
   <g transform="translate(280, 305)">
     <ellipse class="usecase-ellipse" cx="200" cy="25" rx="190" ry="25" />
-    <text class="usecase-text" x="200" y="25">UC-04: Переглянути та відфільтрувати дедлайни</text>
+<text class="usecase-text" x="200" y="25">UC-04: Переглянути та відсортувати список завдань</text>
   </g>
 
   <g transform="translate(280, 375)">
