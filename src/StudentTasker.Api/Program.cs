@@ -1,41 +1,43 @@
+using StudentTasker.Api.Contracts;
+using StudentTasker.Api.Models;
+using StudentTasker.Api.Services;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddSingleton<InMemoryStore>();
+builder.Services.AddSingleton<TaskStatusService>();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
+app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 
-app.UseHttpsRedirection();
-
-var summaries = new[]
+// Базове отримання списку завдань (потрібне для ShowTasksAsync у клієнті перед вибором ID)
+app.MapGet("/api/tasks", (InMemoryStore store) =>
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+    lock (store.SyncRoot)
+    {
+        var items = store.Tasks.Select(t =>
+        {
+            var subjectName = store.Subjects.FirstOrDefault(s => s.Id == t.SubjectId)?.Name ?? "Невідомий предмет";
+            return new TaskDto(t.Id, t.SubjectId, subjectName, t.Title, t.Deadline, t.Status);
+        }).ToList();
 
-app.MapGet("/weatherforecast", () =>
+        return Results.Ok(items);
+    }
+});
+
+// UC-03: Змінити статус завдання (перемикання або явне встановлення статусу)
+app.MapPatch("/api/tasks/{id:int}/status", (int id, ChangeTaskStatusRequest? request, TaskStatusService service) =>
 {
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+    var result = request?.NewStatus is not null
+        ? service.SetTaskStatus(id, request.NewStatus.Value)
+        : service.ToggleTaskStatus(id);
+
+    if (result.Success && result.Task is not null)
+        return Results.Ok(result.Task);
+
+    var statusCode = result.ErrorCode == "task_not_found" ? 404 : 400;
+    return Results.Json(new ApiError(result.ErrorCode!, result.ErrorMessage!), statusCode: statusCode);
+});
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
