@@ -1,4 +1,5 @@
 using StudentTasker.Api.Models;
+using StudentTasker.Api.Repositories;
 using StudentTasker.Api.Services;
 using TaskStatus = StudentTasker.Api.Models.TaskStatus;
 
@@ -18,7 +19,9 @@ public sealed class TaskStatusTests
             Deadline = DateTime.UtcNow.AddDays(2),
             Status = TaskStatus.Pending
         });
-        var service = new TaskStatusService(store);
+        var service = new TaskStatusService(
+            new InMemoryTaskRepository(store),
+            new InMemorySubjectRepository(store));
 
         var result = service.ToggleTaskStatus(1);
 
@@ -40,7 +43,9 @@ public sealed class TaskStatusTests
             Deadline = DateTime.UtcNow.AddDays(2),
             Status = TaskStatus.Pending
         });
-        var service = new TaskStatusService(store);
+        var service = new TaskStatusService(
+            new InMemoryTaskRepository(store),
+            new InMemorySubjectRepository(store));
 
         var result = service.ToggleTaskStatus(999);
 

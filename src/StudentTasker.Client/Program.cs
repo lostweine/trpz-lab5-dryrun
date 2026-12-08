@@ -1,5 +1,4 @@
-﻿
-using System.Net.Http.Json;
+﻿using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 
@@ -22,6 +21,7 @@ while (true)
     Console.WriteLine("3. [UC-05] Редагувати завдання");
     Console.WriteLine("4. [UC-05] Видалити завдання");
     Console.WriteLine("5. [UC-03] Змінити статус завдання (Виконане / Не виконане)");
+    Console.WriteLine("6. [US-06 / Sprint 1] Пошук завдань за назвою або прострочені дедлайни");
     Console.WriteLine("0. Вихід");
     Console.Write("Ваш вибір: ");
 
@@ -47,8 +47,11 @@ while (true)
             case "5":
                 await ToggleTaskStatusAsync();
                 break;
+            case "6":
+                await SearchTasksAsync();
+                break;
             default:
-                Console.WriteLine("Невідома команда. Оберіть пункт меню від 0 до 5.");
+                Console.WriteLine("Невідома команда. Оберіть пункт меню від 0 до 6.");
                 break;
         }
     }
@@ -82,7 +85,7 @@ async Task ShowTasksAsync()
 
     foreach (var t in tasks)
     {
-        var statusUa = t.Status == "Completed" ? "Виконане" : "Не виконане";
+        var statusUa = FormatStatus(t.Status);
         Console.WriteLine($"ID: {t.Id} | [{statusUa}] {t.Title} | Предмет: {t.SubjectName} (ID:{t.SubjectId}) | Дедлайн: {t.Deadline.ToLocalTime():yyyy-MM-dd HH:mm}");
     }
 }
@@ -224,12 +227,54 @@ async Task ToggleTaskStatusAsync()
     if (response.IsSuccessStatusCode)
     {
         var updated = await response.Content.ReadFromJsonAsync<TaskClientDto>(jsonOptions);
-        var statusLabel = updated?.Status == "Completed" ? "Виконане" : "Не виконане";
+        var statusLabel = FormatStatus(updated?.Status);
         Console.WriteLine($"[HTTP {(int)response.StatusCode}] Статус завдання ID={taskId} змінено на «{statusLabel}».");
     }
     else
     {
         await PrintApiErrorAsync(response);
+    }
+}
+
+async Task SearchTasksAsync()
+{
+    Console.WriteLine("\n--- Пошук завдань (Sprint 1 / US-06) ---");
+    Console.WriteLine("1. Пошук за ключовим словом у назві");
+    Console.WriteLine("2. Показати лише прострочені завдання (Overdue)");
+    Console.Write("Оберіть режим: ");
+    var mode = Console.ReadLine()?.Trim();
+
+    string url;
+    if (mode == "2")
+    {
+        url = "/api/tasks/search?onlyOverdue=true";
+    }
+    else
+    {
+        Console.Write("Введіть ключове слово (напр. 'Лабораторна'): ");
+        var q = Console.ReadLine()?.Trim() ?? string.Empty;
+        url = $"/api/tasks/search?q={Uri.EscapeDataString(q)}";
+    }
+
+    using var response = await http.GetAsync(url);
+    if (!response.IsSuccessStatusCode)
+    {
+        await PrintApiErrorAsync(response);
+        return;
+    }
+
+    var found = await response.Content.ReadFromJsonAsync<List<TaskClientDto>>(jsonOptions) ?? [];
+    if (found.Count == 0)
+    {
+        Console.WriteLine("За вашим запитом завдань не знайдено.");
+        return;
+    }
+
+    Console.WriteLine($"Знайдено завдань: {found.Count}");
+    foreach (var t in found)
+    {
+        var statusUa = FormatStatus(t.Status);
+        Console.WriteLine($"ID: {t.Id} | [{statusUa}] {t.Title} | Предмет: {t.SubjectName} | Дедлайн: {t.Deadline.ToLocalTime():yyyy-MM-dd HH:mm}");
     }
 }
 
@@ -263,6 +308,13 @@ async Task PrintApiErrorAsync(HttpResponseMessage response)
         Console.WriteLine($"[Відмова сервера HTTP {(int)response.StatusCode}] {body}");
     }
 }
+
+static string FormatStatus(string? status) => status switch
+{
+    "Completed" => "Виконане",
+    "Overdue" => "Прострочене",
+    _ => "Не виконане"
+};
 
 sealed record SubjectClientDto(int Id, string Name, string TeacherName);
 sealed record TaskClientDto(int Id, int SubjectId, string SubjectName, string Title, DateTime Deadline, string Status);

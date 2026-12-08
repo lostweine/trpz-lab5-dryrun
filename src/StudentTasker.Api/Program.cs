@@ -1,8 +1,9 @@
-
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
 using StudentTasker.Api.Contracts;
-using StudentTasker.Api.Models;
+using StudentTasker.Api.Data;
+using StudentTasker.Api.Repositories;
 using StudentTasker.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -12,11 +13,25 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
 });
 
-builder.Services.AddSingleton<InMemoryStore>();
-builder.Services.AddSingleton<TaskManagementService>();
-builder.Services.AddSingleton<TaskStatusService>();
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? $"Data Source={StudentTaskerDbContextFactory.GetDefaultDatabasePath()}";
+
+builder.Services.AddDbContext<StudentTaskerDbContext>(options =>
+    options.UseSqlite(connectionString));
+
+builder.Services.AddScoped<ISubjectRepository, SqliteSubjectRepository>();
+builder.Services.AddScoped<ITaskRepository, SqliteTaskRepository>();
+builder.Services.AddScoped<TaskManagementService>();
+builder.Services.AddScoped<TaskStatusService>();
+builder.Services.AddScoped<TaskSearchService>();
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<StudentTaskerDbContext>();
+    db.Database.Migrate();
+}
 
 app.Use(async (context, next) =>
 {
@@ -38,13 +53,22 @@ app.Use(async (context, next) =>
     }
 });
 
-app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/api/health", () => Results.Ok(new { status = "ok", storage = "sqlite" }));
 
 app.MapGet("/api/subjects", (TaskManagementService service) =>
     Results.Ok(service.GetSubjects()));
 
 app.MapGet("/api/tasks", (TaskManagementService service) =>
     Results.Ok(service.GetTasks()));
+
+app.MapGet("/api/tasks/search", (string? q, bool? onlyOverdue, TaskSearchService searchService) =>
+{
+    var result = searchService.SearchTasks(q, onlyOverdue ?? false);
+    if (result.Success)
+        return Results.Ok(result.Items);
+
+    return Results.Json(new ApiError(result.ErrorCode!, result.ErrorMessage!), statusCode: 400);
+});
 
 app.MapPost("/api/tasks", (CreateTaskRequest request, TaskManagementService service) =>
 {
@@ -66,7 +90,6 @@ app.MapPut("/api/tasks/{id:int}", (int id, UpdateTaskRequest request, TaskManage
     return Results.Json(new ApiError(result.ErrorCode!, result.ErrorMessage!), statusCode: statusCode);
 });
 
-// UC-03: Змінити статус завдання (перемикання або явне встановлення статусу)
 app.MapPatch("/api/tasks/{id:int}/status", (int id, ChangeTaskStatusRequest? request, TaskStatusService service) =>
 {
     var result = request?.NewStatus is not null

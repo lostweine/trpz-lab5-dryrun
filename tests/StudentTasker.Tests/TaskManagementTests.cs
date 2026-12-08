@@ -1,5 +1,6 @@
 using StudentTasker.Api.Contracts;
 using StudentTasker.Api.Models;
+using StudentTasker.Api.Repositories;
 using StudentTasker.Api.Services;
 using TaskStatus = StudentTasker.Api.Models.TaskStatus;
 
@@ -9,18 +10,26 @@ public sealed class TaskManagementTests
 {
     private static readonly DateTime FixedNow = new(2026, 11, 29, 10, 0, 0, DateTimeKind.Utc);
 
+    private static (InMemoryStore Store, TaskManagementService Service) CreateService()
+    {
+        var store = new InMemoryStore();
+        var service = new TaskManagementService(
+            new InMemoryTaskRepository(store),
+            new InMemorySubjectRepository(store));
+        return (store, service);
+    }
+
     [Fact]
     public void CreateTask_ValidInput_StoresTaskWithPendingStatus()
     {
-        var store = new InMemoryStore();
-        var service = new TaskManagementService(store);
+        var (store, service) = CreateService();
         var deadline = FixedNow.AddDays(3);
 
-        var result = service.CreateTask(new CreateTaskRequest("Лабораторна робота №4", 1, deadline), FixedNow);
+        var result = service.CreateTask(new CreateTaskRequest("Р›Р°Р±РѕСЂР°С‚РѕСЂРЅР° СЂРѕР±РѕС‚Р° в„–4", 1, deadline), FixedNow);
 
         Assert.True(result.Success);
         Assert.NotNull(result.Task);
-        Assert.Equal("Лабораторна робота №4", result.Task.Title);
+        Assert.Equal("Р›Р°Р±РѕСЂР°С‚РѕСЂРЅР° СЂРѕР±РѕС‚Р° в„–4", result.Task.Title);
         Assert.Equal(TaskStatus.Pending, result.Task.Status);
         Assert.Single(store.Tasks);
     }
@@ -28,13 +37,12 @@ public sealed class TaskManagementTests
     [Theory]
     [InlineData("", 1, 5, "empty_title")]
     [InlineData("   ", 1, 5, "empty_title")]
-    [InlineData("Прострочене завдання", 1, -1, "invalid_deadline")]
-    [InlineData("Неіснуючий предмет", 999, 5, "subject_not_found")]
+    [InlineData("РџСЂРѕСЃС‚СЂРѕС‡РµРЅРµ Р·Р°РІРґР°РЅРЅСЏ", 1, -1, "invalid_deadline")]
+    [InlineData("РќРµС–СЃРЅСѓСЋС‡РёР№ РїСЂРµРґРјРµС‚", 999, 5, "subject_not_found")]
     public void CreateTask_InvalidInput_RejectsAndLeavesStoreUnchanged(
         string title, int subjectId, int daysOffset, string expectedCode)
     {
-        var store = new InMemoryStore();
-        var service = new TaskManagementService(store);
+        var (store, service) = CreateService();
         var deadline = FixedNow.AddDays(daysOffset);
 
         var result = service.CreateTask(new CreateTaskRequest(title, subjectId, deadline), FixedNow);
@@ -47,16 +55,15 @@ public sealed class TaskManagementTests
     [Fact]
     public void UpdateTask_ValidInput_UpdatesExistingTask()
     {
-        var store = new InMemoryStore();
-        var service = new TaskManagementService(store);
-        var created = service.CreateTask(new CreateTaskRequest("Стара назва", 1, FixedNow.AddDays(2)), FixedNow).Task!;
+        var (store, service) = CreateService();
+        var created = service.CreateTask(new CreateTaskRequest("РЎС‚Р°СЂР° РЅР°Р·РІР°", 1, FixedNow.AddDays(2)), FixedNow).Task!;
 
         var newDeadline = FixedNow.AddDays(7);
-        var updateResult = service.UpdateTask(created.Id, new UpdateTaskRequest("Оновлена назва", 2, newDeadline), FixedNow);
+        var updateResult = service.UpdateTask(created.Id, new UpdateTaskRequest("РћРЅРѕРІР»РµРЅР° РЅР°Р·РІР°", 2, newDeadline), FixedNow);
 
         Assert.True(updateResult.Success);
         Assert.NotNull(updateResult.Task);
-        Assert.Equal("Оновлена назва", updateResult.Task.Title);
+        Assert.Equal("РћРЅРѕРІР»РµРЅР° РЅР°Р·РІР°", updateResult.Task.Title);
         Assert.Equal(2, updateResult.Task.SubjectId);
         Assert.Equal(newDeadline, updateResult.Task.Deadline);
         Assert.Single(store.Tasks);
@@ -65,25 +72,23 @@ public sealed class TaskManagementTests
     [Fact]
     public void UpdateTask_InvalidInput_RejectsAndPreservesOriginalData()
     {
-        var store = new InMemoryStore();
-        var service = new TaskManagementService(store);
+        var (store, service) = CreateService();
         var originalDeadline = FixedNow.AddDays(4);
-        var created = service.CreateTask(new CreateTaskRequest("Оригінальна назва", 1, originalDeadline), FixedNow).Task!;
+        var created = service.CreateTask(new CreateTaskRequest("РћСЂРёРіС–РЅР°Р»СЊРЅР° РЅР°Р·РІР°", 1, originalDeadline), FixedNow).Task!;
 
         var updateResult = service.UpdateTask(created.Id, new UpdateTaskRequest("", 1, FixedNow.AddDays(10)), FixedNow);
 
         Assert.False(updateResult.Success);
         Assert.Equal("empty_title", updateResult.ErrorCode);
-        Assert.Equal("Оригінальна назва", store.Tasks[0].Title);
+        Assert.Equal("РћСЂРёРіС–РЅР°Р»СЊРЅР° РЅР°Р·РІР°", store.Tasks[0].Title);
         Assert.Equal(originalDeadline, store.Tasks[0].Deadline);
     }
 
     [Fact]
     public void DeleteTask_ExistingId_RemovesTaskFromStore()
     {
-        var store = new InMemoryStore();
-        var service = new TaskManagementService(store);
-        var created = service.CreateTask(new CreateTaskRequest("Завдання на видалення", 1, FixedNow.AddDays(2)), FixedNow).Task!;
+        var (store, service) = CreateService();
+        var created = service.CreateTask(new CreateTaskRequest("Р—Р°РІРґР°РЅРЅСЏ РЅР° РІРёРґР°Р»РµРЅРЅСЏ", 1, FixedNow.AddDays(2)), FixedNow).Task!;
 
         var deleteResult = service.DeleteTask(created.Id);
 
@@ -94,9 +99,8 @@ public sealed class TaskManagementTests
     [Fact]
     public void DeleteTask_NonExistentId_ReturnsNotFoundAndLeavesStoreUnchanged()
     {
-        var store = new InMemoryStore();
-        var service = new TaskManagementService(store);
-        service.CreateTask(new CreateTaskRequest("Активне завдання", 1, FixedNow.AddDays(2)), FixedNow);
+        var (store, service) = CreateService();
+        service.CreateTask(new CreateTaskRequest("РђРєС‚РёРІРЅРµ Р·Р°РІРґР°РЅРЅСЏ", 1, FixedNow.AddDays(2)), FixedNow);
 
         var deleteResult = service.DeleteTask(999);
 

@@ -14,3 +14,11 @@ StudentTasker
 * `src/StudentTasker.Api` — REST API сервер.
 * `src/StudentTasker.Client` — консольний клієнтський додаток.
 * `tests/StudentTasker.Tests` — модуль автоматизованого xUnit-тестування.
+
+## Налаштування та запуск бази даних (SQLite / Sprint 1)
+
+Локальна база даних SQLite зберігається у каталозі `%LocalAppData%\StudentTasker\studenttasker.db` (поза репозиторієм).
+
+1. Застосувати міграції EF Core до локальної бази:
+   ```powershell
+   dotnet ef database update --project src/StudentTasker.Api

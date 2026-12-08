@@ -1,31 +1,30 @@
 using StudentTasker.Api.Contracts;
 using StudentTasker.Api.Models;
+using StudentTasker.Api.Repositories;
 using TaskStatus = StudentTasker.Api.Models.TaskStatus;
 
 namespace StudentTasker.Api.Services;
 
-public sealed class TaskManagementService(InMemoryStore store)
+public sealed class TaskManagementService(ITaskRepository taskRepo, ISubjectRepository subjectRepo)
 {
-    public IReadOnlyList<Subject> GetSubjects()
-    {
-        lock (store.SyncRoot)
-        {
-            return store.Subjects.ToList();
-        }
-    }
+    public IReadOnlyList<Subject> GetSubjects() => subjectRepo.GetAll();
 
-    public IReadOnlyList<TaskDto> GetTasks()
+    public IReadOnlyList<TaskDto> GetTasks(DateTime? currentTimeUtc = null)
     {
-        lock (store.SyncRoot)
-        {
-            return store.Tasks
-                .Select(t =>
-                {
-                    var subjectName = store.Subjects.FirstOrDefault(s => s.Id == t.SubjectId)?.Name ?? "Невідомий предмет";
-                    return ToDto(t, subjectName);
-                })
-                .ToList();
-        }
+        var now = currentTimeUtc ?? DateTime.UtcNow;
+        var subjects = subjectRepo.GetAll().ToDictionary(s => s.Id, s => s.Name);
+
+        return taskRepo.GetAll()
+            .OrderBy(t => t.Deadline)
+            .Select(t =>
+            {
+                var effectiveStatus = t.Status == TaskStatus.Pending && t.Deadline < now
+                    ? TaskStatus.Overdue
+                    : t.Status;
+                var subjectName = subjects.GetValueOrDefault(t.SubjectId, "РќРµРІС–РґРѕРјРёР№ РїСЂРµРґРјРµС‚");
+                return new TaskDto(t.Id, t.SubjectId, subjectName, t.Title, t.Deadline, effectiveStatus);
+            })
+            .ToList();
     }
 
     public TaskOperationResult CreateTask(CreateTaskRequest request, DateTime? currentTimeUtc = null)
@@ -33,29 +32,25 @@ public sealed class TaskManagementService(InMemoryStore store)
         var now = currentTimeUtc ?? DateTime.UtcNow;
 
         if (string.IsNullOrWhiteSpace(request.Title))
-            return new(false, "empty_title", "Назва завдання не може бути порожньою.", null);
+            return new(false, "empty_title", "РќР°Р·РІР° Р·Р°РІРґР°РЅРЅСЏ РЅРµ РјРѕР¶Рµ Р±СѓС‚Рё РїРѕСЂРѕР¶РЅСЊРѕСЋ.", null);
 
         if (request.Deadline == default || request.Deadline.ToUniversalTime() <= now)
-            return new(false, "invalid_deadline", "Дата дедлайну має бути коректною та в майбутньому.", null);
+            return new(false, "invalid_deadline", "Р”Р°С‚Р° РґРµРґР»Р°Р№РЅСѓ РјР°С” Р±СѓС‚Рё РєРѕСЂРµРєС‚РЅРѕСЋ С‚Р° РІ РјР°Р№Р±СѓС‚РЅСЊРѕРјСѓ.", null);
 
-        lock (store.SyncRoot)
+        var subject = subjectRepo.GetById(request.SubjectId);
+        if (subject is null)
+            return new(false, "subject_not_found", "РћР±СЂР°РЅРёР№ РЅР°РІС‡Р°Р»СЊРЅРёР№ РїСЂРµРґРјРµС‚ РЅРµ С–СЃРЅСѓС”.", null);
+
+        var task = new TaskItem
         {
-            var subject = store.Subjects.FirstOrDefault(s => s.Id == request.SubjectId);
-            if (subject is null)
-                return new(false, "subject_not_found", "Обраний навчальний предмет не існує.", null);
+            SubjectId = subject.Id,
+            Title = request.Title.Trim(),
+            Deadline = request.Deadline.ToUniversalTime(),
+            Status = TaskStatus.Pending
+        };
 
-            var task = new TaskItem
-            {
-                Id = store.NextTaskId(),
-                SubjectId = subject.Id,
-                Title = request.Title.Trim(),
-                Deadline = request.Deadline.ToUniversalTime(),
-                Status = TaskStatus.Pending
-            };
-
-            store.Tasks.Add(task);
-            return new(true, null, null, ToDto(task, subject.Name));
-        }
+        var saved = taskRepo.Add(task);
+        return new(true, null, null, ToDto(saved, subject.Name));
     }
 
     public TaskOperationResult UpdateTask(int taskId, UpdateTaskRequest request, DateTime? currentTimeUtc = null)
@@ -63,42 +58,37 @@ public sealed class TaskManagementService(InMemoryStore store)
         var now = currentTimeUtc ?? DateTime.UtcNow;
 
         if (string.IsNullOrWhiteSpace(request.Title))
-            return new(false, "empty_title", "Назва завдання не може бути порожньою.", null);
+            return new(false, "empty_title", "РќР°Р·РІР° Р·Р°РІРґР°РЅРЅСЏ РЅРµ РјРѕР¶Рµ Р±СѓС‚Рё РїРѕСЂРѕР¶РЅСЊРѕСЋ.", null);
 
         if (request.Deadline == default || request.Deadline.ToUniversalTime() <= now)
-            return new(false, "invalid_deadline", "Дата дедлайну має бути коректною та в майбутньому.", null);
+            return new(false, "invalid_deadline", "Р”Р°С‚Р° РґРµРґР»Р°Р№РЅСѓ РјР°С” Р±СѓС‚Рё РєРѕСЂРµРєС‚РЅРѕСЋ С‚Р° РІ РјР°Р№Р±СѓС‚РЅСЊРѕРјСѓ.", null);
 
-        lock (store.SyncRoot)
-        {
-            var task = store.Tasks.FirstOrDefault(t => t.Id == taskId);
-            if (task is null)
-                return new(false, "task_not_found", "Завдання з вказаним ID не знайдено.", null);
+        var task = taskRepo.GetById(taskId);
+        if (task is null)
+            return new(false, "task_not_found", "Р—Р°РІРґР°РЅРЅСЏ Р· РІРєР°Р·Р°РЅРёРј ID РЅРµ Р·РЅР°Р№РґРµРЅРѕ.", null);
 
-            var subject = store.Subjects.FirstOrDefault(s => s.Id == request.SubjectId);
-            if (subject is null)
-                return new(false, "subject_not_found", "Обраний навчальний предмет не існує.", null);
+        var subject = subjectRepo.GetById(request.SubjectId);
+        if (subject is null)
+            return new(false, "subject_not_found", "РћР±СЂР°РЅРёР№ РЅР°РІС‡Р°Р»СЊРЅРёР№ РїСЂРµРґРјРµС‚ РЅРµ С–СЃРЅСѓС”.", null);
 
-            task.Title = request.Title.Trim();
-            task.SubjectId = subject.Id;
-            task.Deadline = request.Deadline.ToUniversalTime();
+        task.Title = request.Title.Trim();
+        task.SubjectId = subject.Id;
+        task.Deadline = request.Deadline.ToUniversalTime();
+        taskRepo.Update(task);
 
-            return new(true, null, null, ToDto(task, subject.Name));
-        }
+        return new(true, null, null, ToDto(task, subject.Name));
     }
 
     public TaskOperationResult DeleteTask(int taskId)
     {
-        lock (store.SyncRoot)
-        {
-            var task = store.Tasks.FirstOrDefault(t => t.Id == taskId);
-            if (task is null)
-                return new(false, "task_not_found", "Завдання з вказаним ID не знайдено.", null);
+        var task = taskRepo.GetById(taskId);
+        if (task is null)
+            return new(false, "task_not_found", "Р—Р°РІРґР°РЅРЅСЏ Р· РІРєР°Р·Р°РЅРёРј ID РЅРµ Р·РЅР°Р№РґРµРЅРѕ.", null);
 
-            var subjectName = store.Subjects.FirstOrDefault(s => s.Id == task.SubjectId)?.Name ?? "Невідомий предмет";
-            store.Tasks.Remove(task);
+        var subjectName = subjectRepo.GetById(task.SubjectId)?.Name ?? "РќРµРІС–РґРѕРјРёР№ РїСЂРµРґРјРµС‚";
+        taskRepo.Delete(taskId);
 
-            return new(true, null, null, ToDto(task, subjectName));
-        }
+        return new(true, null, null, ToDto(task, subjectName));
     }
 
     private static TaskDto ToDto(TaskItem task, string subjectName) =>

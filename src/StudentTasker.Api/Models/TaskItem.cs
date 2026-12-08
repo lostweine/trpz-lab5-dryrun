@@ -7,4 +7,6 @@ public sealed class TaskItem
     public string Title { get; set; } = string.Empty;
     public DateTime Deadline { get; set; }
     public TaskStatus Status { get; set; } = TaskStatus.Pending;
+
+    public Subject? Subject { get; set; }
 }
