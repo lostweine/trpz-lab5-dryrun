@@ -1,22 +1,135 @@
-# План реалізації версії v1.0
+# Діаграма класів реалізації (Sprint 3, v2.0.0)
 
-### Етап 1. Базова архітектура та БД (Тиждень 1)
-- [x] Розгортання .NET-каркасу проєкту (`Api`, `Client`, `Tests`).
-- [ ] Налаштування бази даних MySQL та розробка схем таблиць (`Subjects`, `Tasks`).
-- [ ] Створення ORM-моделей даних та контексту бази даних.
+## Серверна частина (`StudentTasker.Api`)
 
-### Етап 2. Реалізація серверної логіки API (Тиждень 2)
-- [ ] Розробка CRUD-контролера для управління предметами (`SubjectsController`).
-- [ ] Розробка CRUD-контролера для управління завданнями та дедлайнами (`TasksController`).
-- [ ] Реалізація сервісу валідації дат дедлайнів та обов'язкових полів.
+```mermaid
+classDiagram
+    class Program {
+        +MapGet("/api/subjects")
+        +MapPost("/api/subjects/batch-plan")
+        +MapGet("/api/tasks")
+        +MapGet("/api/tasks/search")
+        +MapGet("/api/tasks/export/ics")
+        +MapGet("/api/tasks/upcoming")
+        +MapPost("/api/tasks")
+        +MapPut("/api/tasks/:id")
+        +MapPatch("/api/tasks/:id/status")
+        +MapDelete("/api/tasks/:id")
+    }
+    class TaskManagementService {
+        +GetSubjects()
+        +GetTasks()
+        +CreateTask(request)
+        +UpdateTask(id, request)
+        +DeleteTask(id)
+    }
+    class TaskStatusService {
+        +ToggleTaskStatus(id)
+        +SetTaskStatus(id, status)
+    }
+    class TaskSearchService {
+        +SearchTasks(q, onlyOverdue)
+    }
+    class SubjectBatchPlanService {
+        +CreateBatchPlanAsync(request, ct)
+    }
+    class UpcomingDeadlinesRule {
+        +int MinDays
+        +int MaxDays
+        +Select(tasks, days, currentTimeUtc) UpcomingDeadlinesOutcome
+    }
+    class UpcomingDeadlinesOutcome {
+        +bool IsAllowed
+        +string ErrorCode
+        +string ErrorMessage
+        +IReadOnlyList~TaskDto~ Items
+    }
+    class StudyWorkloadRule {
+        +Evaluate(tasks, currentTimeUtc)
+        +NormalizeToUtc(value) DateTime
+    }
+    class IcsCalendarFormatter {
+        +FormatTasks(tasks, generatedAtUtc) string
+    }
+    class ISubjectRepository
+    class ITaskRepository
+    class TaskDto
 
-### Етап 3. Інтеграція та тестування (Тиждень 3)
-- [ ] Написання xUnit-тестів для перевірки бізнес-логіки створення та зміни статусу завдань.
-- [ ] Розробка базового користувацького інтерфейсу / консольного клієнта для демонстрації сценаріїв.
-- [ ] Проведення сценарію завантаження та перевірка вимоги NFR-01.
+    Program ..> TaskManagementService
+    Program ..> TaskStatusService
+    Program ..> TaskSearchService
+    Program ..> SubjectBatchPlanService
+    Program ..> UpcomingDeadlinesRule
+    Program ..> IcsCalendarFormatter
+    TaskManagementService --> ISubjectRepository
+    TaskManagementService --> ITaskRepository
+    TaskStatusService --> ITaskRepository
+    TaskSearchService --> ITaskRepository
+    SubjectBatchPlanService --> ISubjectRepository
+    SubjectBatchPlanService --> ITaskRepository
+    SubjectBatchPlanService ..> StudyWorkloadRule
+    UpcomingDeadlinesRule ..> UpcomingDeadlinesOutcome : повертає
+    UpcomingDeadlinesRule ..> TaskDto : відбирає
+    UpcomingDeadlinesRule ..> StudyWorkloadRule : NormalizeToUtc
+```
 
-### Послідовність виконання завдання учасниками
-1. **Лютеревич Д.** — координація, підготовка схем БД та розгортання моделей.
-2. **Шум Д.** — реалізація логіки оновлення статусу та редагування завдань (UC-03 / FR-03).
-3. **Лєбідинський Д.** — реалізація API для роботи з предметами та сортування дедлайнів.
-4. **Касян В.** — налаштування CI/CD, написання автотестів та валідації даних.
+## Клієнтська частина після рефакторингу (`StudentTasker.Client`, шаблон Фасад)
+
+```mermaid
+classDiagram
+    class Program {
+        +Main()
+    }
+    class ConsoleMenu {
+        +ShowTasksAsync()
+        +CreateTaskAsync()
+        +EditTaskAsync()
+        +DeleteTaskAsync()
+        +ToggleTaskStatusAsync()
+        +SearchTasksAsync()
+        +CreateSubjectBatchPlanAsync()
+        +ExportIcsAsync()
+        +ShowUpcomingTasksAsync()
+    }
+    class StudentTaskerApiClient {
+        +GetSubjectsAsync()
+        +GetTasksAsync()
+        +CreateTaskAsync()
+        +UpdateTaskAsync()
+        +DeleteTaskAsync()
+        +ToggleTaskStatusAsync()
+        +SearchTasksAsync()
+        +CreateBatchPlanAsync()
+        +ExportIcsAsync()
+        +GetUpcomingTasksAsync()
+    }
+    class ApiResult~T~ {
+        +bool IsSuccess
+        +int StatusCode
+        +T Value
+        +ApiError Error
+    }
+    class ApiError {
+        +bool IsStructured
+        +string Code
+        +string Message
+        +string RawBody
+    }
+    class HttpClient
+    class BatchTaskInput
+    class TaskClientDto
+    class SubjectClientDto
+    class BatchPlanClientDto
+
+    Program ..> ConsoleMenu : запускає
+    Program ..> StudentTaskerApiClient : створює
+    ConsoleMenu ..> StudentTaskerApiClient : викликає операції сервера
+    ConsoleMenu ..> ApiResult~T~ : показує результат
+    StudentTaskerApiClient ..> HttpClient : надсилає запити
+    StudentTaskerApiClient ..> ApiResult~T~ : повертає
+    ApiResult~T~ o-- ApiError
+    StudentTaskerApiClient ..> BatchTaskInput
+    StudentTaskerApiClient ..> TaskClientDto
+    StudentTaskerApiClient ..> SubjectClientDto
+    StudentTaskerApiClient ..> BatchPlanClientDto
+```

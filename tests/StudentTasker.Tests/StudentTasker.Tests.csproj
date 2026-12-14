@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\StudentTasker.Api\StudentTasker.Api.csproj" />
+    <ProjectReference Include="..\..\src\StudentTasker.Client\StudentTasker.Client.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,24 +1,68 @@
 # TR-43-team-project
 StudentTasker
+
 Навчальний проєкт з дисципліни «Технології розробки програмного забезпечення»
 
-Склад команди  
-| Лютеревич Дар’я | Team Lead / Координатор репозиторію | [@liuterevychdariatr43](https://github.com/liuterevychdariatr43) |  
-| Шум Дмитро | Розробник (Автор змін) | [@lostweine](https://github.com/lostweine) |  
-| Лєбідинський Дмитро | Reviewer (Рецензент) | [@lebidinskijdima-tech](https://github.com/lebidinskijdima-tech) |  
-| Касян Владислав | QA / CI Engineer | [@Kasian-Vladyslav](https://github.com/Kasian-Vladyslav) |  
+## Склад команди
 
-Структура проєкту
+| Учасник | Роль | GitHub |
+| --- | --- | --- |
+| Лютеревич Дар’я | Team Lead / Координатор репозиторію | [@liuterevychdariatr43](https://github.com/liuterevychdariatr43) |
+| Шум Дмитро | Розробник (Автор змін) | [@lostweine](https://github.com/lostweine) |
+| Лєбідинський Дмитро | Reviewer (Рецензент) | [@lebidinskijdima-tech](https://github.com/lebidinskijdima-tech) |
+| Касян Владислав | QA / CI Engineer | [@Kasian-Vladyslav](https://github.com/Kasian-Vladyslav) |
+
+## Структура проєкту
 
 Проєкт побудований на платформі .NET 8 і містить такі модулі:
+
 * `src/StudentTasker.Api` — REST API сервер.
 * `src/StudentTasker.Client` — консольний клієнтський додаток.
 * `tests/StudentTasker.Tests` — модуль автоматизованого xUnit-тестування.
 
-## Налаштування та запуск бази даних (SQLite / Sprint 1)
+## Налаштування та запуск бази даних (SQLite)
 
 Локальна база даних SQLite зберігається у каталозі `%LocalAppData%\StudentTasker\studenttasker.db` (поза репозиторієм).
 
-1. Застосувати міграції EF Core до локальної бази:
-   ```powershell
-   dotnet ef database update --project src/StudentTasker.Api
+Застосувати міграції EF Core до локальної бази (API також застосовує їх автоматично під час старту):
+
+```powershell
+dotnet ef database update --project src/StudentTasker.Api
+```
+
+## Запуск
+
+```powershell
+dotnet run --project src/StudentTasker.Api
+dotnet run --project src/StudentTasker.Client
+dotnet test
+```
+
+Клієнт за замовчуванням звертається до `http://localhost:5009`; іншу адресу можна задати змінною середовища `API_BASE_URL`.
+
+## Функціональність Sprint 2 (Лабораторна робота №6)
+
+* **Пакетне планування предмета** (`POST /api/subjects/batch-plan`): створення навчального предмета разом із пакетом завдань (2–10 шт.) в одній транзакції SQLite із перевіркою предметного правила навчального навантаження (`StudyWorkloadRule`).
+  * Відмова (HTTP 400): порожні назви, менше 2 або більше 10 завдань, дедлайн не в майбутньому, період між першим і останнім дедлайном понад 120 днів.
+  * Відмова (HTTP 409): предмет із такою назвою вже існує (без урахування регістру).
+  * Помилка збереження (HTTP 500): транзакцію відкочено, у БД нічого не залишається.
+  * Попередження: понад 3 дедлайни в межах 7 днів — план зберігається, а попередження повертається у відповіді.
+* **Експорт у календар** (`GET /api/tasks/export/ics`): генерація `.ics` файлу (RFC 5545) з активними та простроченими дедлайнами; виконані завдання не експортуються.
+* **Нове поле `Description`** у завданні (міграція `AddTaskDescription`, необов'язкове, до 1000 символів).
+
+Діаграма послідовності сценарію: [UC-06](UC-06.md). Запис спринту: [s2](s2.md).
+
+## Sprint 3 (Лабораторна робота №7), версія v2.0.0
+
+* **Рефакторинг клієнта (шаблон Фасад):** увесь доступ до сервера зосереджено в `StudentTaskerApiClient` (`src/StudentTasker.Client/Api`), консольне меню `ConsoleMenu` лише читає введення й показує результат. Зовнішня поведінка клієнта не змінилася.
+* **Нова операція «Найближчі дедлайни»** (`GET /api/tasks/upcoming?days=N`, N від 1 до 30, за замовчуванням 7): невиконані завдання з дедлайном у найближчі N днів, від найближчого. За N поза діапазоном повертається HTTP 400 `invalid_days`. У клієнті це пункт меню 9.
+* Діаграма класів реалізації: [docs/models/implementation.md](docs/models/implementation.md). Запис спринту: [s3](s3.md).
+
+### Перевірка інструкції запуску
+
+1. Клонувати репозиторій і перейти на `main` (або на тег `v2.0.0`).
+2. `dotnet build`
+3. Термінал 1: `dotnet run --project src/StudentTasker.Api --urls http://localhost:5009`
+4. Термінал 2: `dotnet run --project src/StudentTasker.Client`
+5. У меню виконати пункт 9 (найближчі дедлайни) та один із попередніх пунктів, наприклад 1 (перегляд завдань).
+6. `dotnet test` (тести клієнта запускають його як окремий процес, тому спершу потрібен `dotnet build`).

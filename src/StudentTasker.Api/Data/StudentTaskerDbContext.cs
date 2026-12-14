@@ -30,6 +30,7 @@ public sealed class StudentTaskerDbContext(DbContextOptions<StudentTaskerDbConte
             entity.ToTable("Tasks");
             entity.HasKey(t => t.Id);
             entity.Property(t => t.Title).IsRequired().HasMaxLength(250);
+            entity.Property(t => t.Description).HasMaxLength(1000).IsRequired(false);
             entity.Property(t => t.Deadline).IsRequired();
             entity.Property(t => t.Status).HasConversion<string>().IsRequired();
 
